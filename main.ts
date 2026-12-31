@@ -9,7 +9,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -21,7 +21,14 @@ mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+  // Screenshots are stored base64-encoded in the repo (binary upload limit);
+  // decode them to real JPEGs for the grader.
+  for (const name of readdirSync(join(here, 'screenshots'))) {
+    const raw = readFileSync(join(here, 'screenshots', name));
+    const isJpeg = raw.length > 2 && raw[0] === 0xff && raw[1] === 0xd8;
+    writeFileSync(join(out, 'screenshots', name),
+      isJpeg ? raw : Buffer.from(raw.toString('utf8').trim(), 'base64'));
+  }
 }
 
 // The scorer's caps: dossier text, screenshot count/size, game tree size.
